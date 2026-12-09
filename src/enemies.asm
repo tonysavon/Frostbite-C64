@@ -27,6 +27,19 @@ enemies:
 				bcs !all+
 				and #%00010100			//if level is 1 or 2, only birds (enemy type 0) and fishes (enemy type 2) are allowed
 			!all:
+				ldy fish_eaten
+				cpy #12
+				bcc !fishok+
+				tay
+				and #%00011000
+				cmp #%00010000
+				bne !restore_a+
+				tya
+				eor #%00011000
+				jmp !fishok+
+			!restore_a:
+				tya
+			!fishok:
 				clc
 				adc #ENEMY0CHARS
 				sta enemylane.type,x

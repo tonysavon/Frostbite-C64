@@ -7,7 +7,7 @@
 	.return result	
 }
 
-.const sid = LoadSid("..\sid\Frostbite_C64.sid")
+.const sid = LoadSid("../sid/Frostbite_C64.sid")
 .pc = $2a00 "sid"
 .fill sid.size,sid.getData(i)
 
@@ -41,6 +41,7 @@
 .const level = reservep0(1)
 
 .const igloo_size = reservep0(1)
+.const fish_eaten = reservep0(1)
 
 .const bearf = reservep0(1) //bear frame. In this case, we just use one pointer for the top-lef sprites. the remaining frames will be +1.. +3
 .const bearc = reservep0(2) //bear colors
@@ -217,6 +218,9 @@
 			cmp #ENEMY2CHARS + 4
 			beq !fish+
 		 !deadlyenemy:
+		 	lda enemies.enemylane.direction,x
+		 	eor #1
+		 	sta environment.slablane.direction,x
 		 	
 		 	lda herostatus
 		 	ora #STATUS_STUCK
@@ -228,6 +232,7 @@
 			
 			lda #0
 			sta enemy0_active,x
+			inc fish_eaten
 			jsr enemies.redraw_enemylane
 			lda #2
 			jsr add_score_xx
@@ -326,6 +331,18 @@ test_game_events:
 			jmp death_by_drowning
 				
 	!nodrown:
+			lda #STATUS_STUCK
+			bit herostatus
+			beq !notstuck+
+			lda herox + 1
+			bmi !pushed_off+
+			cmp #38
+			bcc !skip_obj_coll+
+		!pushed_off:
+			jmp death_by_drowning
+		!skip_obj_coll:
+			jmp !next+
+		!notstuck:
 			// test if we hit an object
 
 			:test_object_collision(enemies.enemylane.enemy0_active, enemies.enemylane.offset_h0)
@@ -716,9 +733,6 @@ end_of_level_sequence:
 		!ok:	
 			sta igscr + 1
 			sta tmscr + 1
-			jsr add_score_x
-			ldx #6
-			jsr wait_frames
 			
 			
 		!:	jsr environment.break_igloo
@@ -813,6 +827,21 @@ init_game:
 }
 
 
+.function vcs_y(lvl)
+{
+	.var y = lvl + 4
+	.if (y >= 15) {
+		.var acc = y - 15
+		.while (acc >= 0) {
+			.eval y = y - 3
+			.eval acc = acc - 7
+		}
+	}
+	.return y
+}
+
+.const VCS_TO_C64_SPEED = (60.0 * 40.0 * 256.0) / (16.0 * 160.0 * 50.0) // 4.8
+
 init_level:
 {
 
@@ -840,7 +869,7 @@ init_level:
 			
 				
 			
-			lda #%00110000
+			lda #38
 			sta walkspeed
 								
 			lda #%00000000
@@ -916,15 +945,16 @@ init_level:
 			
 		
 // Speed table for various actors in the game.
+// Derived from the VCS sawtooth speed formula scaled to PAL C64 (40 chars @ 50Hz vs 160px @ 60Hz).
 // Speed doesn't increse after level 48 (but good luck getting there!)	
 slabspeed_table:
-.fill 48 , %00001000 * (i / 4.0 + 1.0)
+.fill 48, min(255, round(floor(vcs_y(i) / 2) * VCS_TO_C64_SPEED))
 
 jumpspeed_table:
-.fill 48 , %00001000 * (i / 4.0 + 2.0) * 1.6
+.fill 48, min(255, round(vcs_y(i) * VCS_TO_C64_SPEED))
 
 enemyspeed_table:
-.fill 48 , %00001000 * (i / 4.0 + 1.0) * 1.5
+.fill 48, min(255, round((vcs_y(i) - 1) * VCS_TO_C64_SPEED))
 			
 // Number of enemies per row, per level.			
 enemiesn_table:
@@ -1880,27 +1910,27 @@ wait_frames:
 .pc = $4400 "sprites"
 hero_sprites:
 .for (var s = 0; s < 7; s++)
-	:LoadSprite("..\gfx\hero.png", 3 * s, 0, $ffffff,$000000,$D5DF7C,$b3b3b3)
+	:LoadSprite("../gfx/hero.png", 3 * s, 0, $ffffff,$000000,$D5DF7C,$b3b3b3)
 	
 .for (var s = 0; s < 7; s++)
-	:LoadSprite("..\gfx\hero.png", 3 * s, 0, $ffffff,$000001,$99692D,$b3b3b1)
+	:LoadSprite("../gfx/hero.png", 3 * s, 0, $ffffff,$000001,$99692D,$b3b3b1)
 
 .for (var s = 0; s < 7; s++)
-	:LoadSprite("..\gfx\hero.png", 3 * s, 0, $ffffff,$000001,$C18178,$b3b3b1)
+	:LoadSprite("../gfx/hero.png", 3 * s, 0, $ffffff,$000001,$C18178,$b3b3b1)
 	
 //mirror
 .for (var s = 8; s >= 2; s--)
-	:LoadSprite("..\gfx\hero.png", 3 * s, 24, $ffffff,$000000,$D5DF7C,$b3b3b3)
+	:LoadSprite("../gfx/hero.png", 3 * s, 24, $ffffff,$000000,$D5DF7C,$b3b3b3)
 
 .for (var s = 8; s >= 2; s--)
-	:LoadSprite("..\gfx\hero.png", 3 * s, 24, $ffffff,$000001,$99692D,$b3b3b1)
+	:LoadSprite("../gfx/hero.png", 3 * s, 24, $ffffff,$000001,$99692D,$b3b3b1)
 
 .for (var s = 8; s >= 2; s--)
-	:LoadSprite("..\gfx\hero.png", 3 * s, 24, $ffffff,$000001,$C18178,$b3b3b1)	
+	:LoadSprite("../gfx/hero.png", 3 * s, 24, $ffffff,$000001,$C18178,$b3b3b1)	
 
 
 crawl_sprites:
-.import binary "..\gfx\crawl.bin"	
+.import binary "../gfx/crawl.bin"	
 
 //empty frames, for the source sprites to be copied
 drown_sprites:
@@ -1918,19 +1948,19 @@ empty_sprite:
 .fill 64,0	
 	
 door_sprite:
-.import binary "..\gfx\door.bin"	
+.import binary "../gfx/door.bin"	
 
 
 hud_lives:
-	:LoadSprite("..\gfx\hero.png", 0, 48, $ffffff,$000000,$D5DF7C,$b3b3b3)
+	:LoadSprite("../gfx/hero.png", 0, 48, $ffffff,$000000,$D5DF7C,$b3b3b3)
 	
-	:LoadSprite("..\gfx\hero.png", 0, 48, $ffffff,$000001,$99692D,$b3b3b1)
+	:LoadSprite("../gfx/hero.png", 0, 48, $ffffff,$000001,$99692D,$b3b3b1)
 
-	:LoadSprite("..\gfx\hero.png", 0, 48, $ffffff,$000001,$C18178,$b3b3b1)
+	:LoadSprite("../gfx/hero.png", 0, 48, $ffffff,$000001,$C18178,$b3b3b1)
 
 
 note_sprites:
-.import binary "..\gfx\note.bin"
+.import binary "../gfx/note.bin"
 
 // 4 sprites for each bear frame.
 // walk pattern is 6 frames
@@ -1943,11 +1973,11 @@ bear_sprites:
 	
 .pc = $6d00 "more sprites"
 logo_bars:
-	.import binary "..\gfx\logo_bars.bin"
+	.import binary "../gfx/logo_bars.bin"
 	
 logo_sprites:
 
-.var logopic = LoadPicture("..\gfx\logo_top.png",List().add($000000, $ffffff)) // bg,color
+.var logopic = LoadPicture("../gfx/logo_top.png",List().add($000000, $ffffff)) // bg,color
 .for (var s = 0; s < 3; s++)
 {
 	.for (var y=0; y<21; y++)
@@ -1961,7 +1991,7 @@ logo_sprites:
 gogr_sprites:
 .for (var y = 0; y < 2; y++)
 	.for(var x = 0; x < 8; x++)
-		:LoadSprite("..\gfx\gogr.png", x * 3, 21 * y, $3E31A2, $FFFFFF, $7ABFC7,$7C70DA)
+		:LoadSprite("../gfx/gogr.png", x * 3, 21 * y, $3E31A2, $FFFFFF, $7ABFC7,$7C70DA)
 
 
 // Allocate memory for the shore bitmap
@@ -1978,26 +2008,26 @@ chars:
 
 //digits
 digits:
-.const digitpic = LoadPicture("..\gfx\digits_shadow.png", List().add($0000ff,$000000,$000001,$ffffff)) // bg,mc1,charcolor,mc2
+.const digitpic = LoadPicture("../gfx/digits_shadow.png", List().add($0000ff,$000000,$000001,$ffffff)) // bg,mc1,charcolor,mc2
 .for (var c = 0; c < 20; c++)
 	.for (var b = 0; b < 8; b++)
 		.byte digitpic.getMulticolorByte(c,b) 
 
 .label DEGREECHAR = (* - chars) / 8
-.const degreepic = LoadPicture("..\gfx\degree_icon.png", List().add($0000ff,$000000,$000001,$ffffff)) // bg,mc1,mc2,charcolor
+.const degreepic = LoadPicture("../gfx/degree_icon.png", List().add($0000ff,$000000,$000001,$ffffff)) // bg,mc1,mc2,charcolor
 .for (var b = 0; b < 8; b++)
 	.byte degreepic.getMulticolorByte(0,b) 		
 	
 	
 .label FISHCHARS = (* - chars) / 8
-.const fishpic = LoadPicture("..\gfx\fish_icon.png", List().add($0000ff,$000000,$000001,$ffffff)) // bg,mc1,charcolor,mc2
+.const fishpic = LoadPicture("../gfx/fish_icon.png", List().add($0000ff,$000000,$000001,$ffffff)) // bg,mc1,charcolor,mc2
 .for (var c = 0; c < 2; c++)
 	.for (var b = 0; b < 8; b++)
 		.byte fishpic.getMulticolorByte(c,b) 
 
 .label STARCHARS = (* - chars) / 8
 starchars:
-.const stc_ = LoadBinary("..\gfx\stars.imap")
+.const stc_ = LoadBinary("../gfx/stars.imap")
 //unfortunately, for charmaps larger than 32 chars, pixcen decides to assign the empty char to char 32 ($20). 
 //We want it to be zero, therefore we need to swap char 0 and 32
 .var stc = List()
@@ -2037,11 +2067,11 @@ enemy3: //shell
 
 		
 slab0chars:
-.const s0c = LoadBinary("..\gfx\platform0.imap")
+.const s0c = LoadBinary("../gfx/platform0.imap")
 .fill s0c.getSize() - 8, s0c.get(i + 8)
 
 slab1chars:
-.const s1c_ = LoadBinary("..\gfx\platform1.imap")
+.const s1c_ = LoadBinary("../gfx/platform1.imap")
 
 //unfortunately, for charmaps larger than 32 chars, pixcen decides to assign the empty char to char 32 ($20). we want it to be zero.
 //therefore we need to swap char 0 and 32
@@ -2063,7 +2093,7 @@ slab1chars:
 
 .pc = $8000 "slab maps"
 slab0map:
-.const s0m = LoadBinary("..\gfx\platform0.iscr")
+.const s0m = LoadBinary("../gfx/platform0.iscr")
 slab0map0:
 .fill 40, s0m.get(i) == 0 ? 0 : s0m.get(i) -1 + (slab0chars-chars) / 8
 .fill 40, s0m.get(i) == 0 ? 0 : s0m.get(i) -1 + (slab0chars-chars) / 8
@@ -2073,7 +2103,7 @@ slab0map1:
 
 
 //we need to swap references to char 0 and 32.
-.const s1m_ = LoadBinary("..\gfx\platform1.iscr")
+.const s1m_ = LoadBinary("../gfx/platform1.iscr")
 .var s1m = List()
 .for (var i = 0; i < s1m_.getSize(); i++)
 	.eval s1m.add(s1m_.uget(i) == 0 ? 32 : s1m_.uget(i) == 32 ? 0 : s1m_.uget(i))
@@ -2093,7 +2123,7 @@ slab1map1:
 		
 starmap:
 //we need to swap references to char 0 and 32.
-.const stm_ = LoadBinary("..\gfx\stars.iscr")
+.const stm_ = LoadBinary("../gfx/stars.iscr")
 .var stm = List()
 .for (var i = 0; i < stm_.getSize(); i++)
 	.eval stm.add(stm_.uget(i) == 0 ? 32 : stm_.uget(i) == 32 ? 0 : stm_.uget(i))
@@ -2198,23 +2228,23 @@ src_night_data:
 
 //bird
 enemybmp0r:
-:loadframes("..\gfx\bird.png",2,0,List().add($483AAA,$000000,$99692D,$ffffff))
+:loadframes("../gfx/bird.png",2,0,List().add($483AAA,$000000,$99692D,$ffffff))
 enemybmp0l:
-:loadframes("..\gfx\bird.png",2,1,List().add($483AAA,$000000,$99692D,$ffffff))
+:loadframes("../gfx/bird.png",2,1,List().add($483AAA,$000000,$99692D,$ffffff))
 
 //crab
 enemybmp1r:
-:loadframes("..\gfx\crab.png",10,0,List().add($483AAA,$924A40,$C18178,$ffffff))
+:loadframes("../gfx/crab.png",10,0,List().add($483AAA,$924A40,$C18178,$ffffff))
 
 //fish
 enemybmp2r:
-:loadframes("..\gfx\fish.png",10,0,List().add($483AAA,$72B14B,$B3EC91,$ffffff))
+:loadframes("../gfx/fish.png",10,0,List().add($483AAA,$72B14B,$B3EC91,$ffffff))
 enemybmp2l:
-:loadframes("..\gfx\fish.png",10,1,List().add($483AAA,$72B14B,$B3EC91,$ffffff))
+:loadframes("../gfx/fish.png",10,1,List().add($483AAA,$72B14B,$B3EC91,$ffffff))
 
 //shell
 enemybmp3r:
-:loadframes("..\gfx\shell.png",10,0,List().add($483AAA,$99692D,$D5DF7C,$ffffff))
+:loadframes("../gfx/shell.png",10,0,List().add($483AAA,$99692D,$D5DF7C,$ffffff))
 
 
 
@@ -2225,11 +2255,11 @@ src_day_bear:
 	//right
 	.for (var s = 0; s < 6; s++)
 	{
-		:LoadSprite("..\gfx\bear2.png", 6 * s, 8 + 24, $483AAA, $000001, $D5DF7C,$000002)
-		:LoadSprite("..\gfx\bear2.png", 6 * s + 3, 8 + 24, $483AAA, $000000, $D5DF7C,$000002)
+		:LoadSprite("../gfx/bear2.png", 6 * s, 8 + 24, $483AAA, $000001, $D5DF7C,$000002)
+		:LoadSprite("../gfx/bear2.png", 6 * s + 3, 8 + 24, $483AAA, $000000, $D5DF7C,$000002)
 	
-		:LoadSprite("..\gfx\bear2.png", 6 * s, 8 + 24, $483AAA, $000000, $ffffff,$b3b3b3)
-		:LoadSprite("..\gfx\bear2.png", 6 * s + 3, 8 + 24, $483AAA, $000000, $ffffff,$b3b3b3)
+		:LoadSprite("../gfx/bear2.png", 6 * s, 8 + 24, $483AAA, $000000, $ffffff,$b3b3b3)
+		:LoadSprite("../gfx/bear2.png", 6 * s + 3, 8 + 24, $483AAA, $000000, $ffffff,$b3b3b3)
 	}
 
 	// we don't store left-facing sprites. We can just compute them by mirroring the previous set
@@ -2238,11 +2268,11 @@ src_day_bear:
 	//left
 	.for (var s = 0; s < 6; s++)
 	{
-		:LoadSprite("..\gfx\bear2.png", 6 * s, 8, $483AAA, $000001, $D5DF7C,$000002)
-		:LoadSprite("..\gfx\bear2.png", 6 * s + 3, 8, $483AAA, $000000, $D5DF7C,$000002)
+		:LoadSprite("../gfx/bear2.png", 6 * s, 8, $483AAA, $000001, $D5DF7C,$000002)
+		:LoadSprite("../gfx/bear2.png", 6 * s + 3, 8, $483AAA, $000000, $D5DF7C,$000002)
 	
-		:LoadSprite("..\gfx\bear2.png", 6 * s, 8, $483AAA, $000000, $ffffff,$b3b3b3)
-		:LoadSprite("..\gfx\bear2.png", 6 * s + 3, 8, $483AAA, $000000, $ffffff,$b3b3b3)
+		:LoadSprite("../gfx/bear2.png", 6 * s, 8, $483AAA, $000000, $ffffff,$b3b3b3)
+		:LoadSprite("../gfx/bear2.png", 6 * s + 3, 8, $483AAA, $000000, $ffffff,$b3b3b3)
 	}
 	*/
 }
@@ -2252,22 +2282,22 @@ src_night_bear:
 	//right
 	.for (var s = 0; s < 6; s++)
 	{
-		:LoadSprite("..\gfx\darkbear.png", 6 * s, 8 + 24, $483AAA, $000001, $8A8A8A,$000002)
-		:LoadSprite("..\gfx\darkbear.png", 6 * s + 3, 8 + 24, $483AAA, $000000, $8A8A8A,$000002)
+		:LoadSprite("../gfx/darkbear.png", 6 * s, 8 + 24, $483AAA, $000001, $8A8A8A,$000002)
+		:LoadSprite("../gfx/darkbear.png", 6 * s + 3, 8 + 24, $483AAA, $000000, $8A8A8A,$000002)
 	
-		:LoadSprite("..\gfx\darkbear.png", 6 * s, 8 + 24, $483AAA, $000000, $606060,$b3b3b3)
-		:LoadSprite("..\gfx\darkbear.png", 6 * s + 3, 8 + 24, $483AAA, $000000, $606060,$b3b3b3)
+		:LoadSprite("../gfx/darkbear.png", 6 * s, 8 + 24, $483AAA, $000000, $606060,$b3b3b3)
+		:LoadSprite("../gfx/darkbear.png", 6 * s + 3, 8 + 24, $483AAA, $000000, $606060,$b3b3b3)
 	}
 
 /*	
 	//left
 	.for (var s = 0; s < 6; s++)
 	{
-		:LoadSprite("..\gfx\darkbear.png", 6 * s, 8, $483AAA, $000001, $8A8A8A,$000002)
-		:LoadSprite("..\gfx\darkbear.png", 6 * s + 3, 8, $483AAA, $000000, $8A8A8A,$000002)
+		:LoadSprite("../gfx/darkbear.png", 6 * s, 8, $483AAA, $000001, $8A8A8A,$000002)
+		:LoadSprite("../gfx/darkbear.png", 6 * s + 3, 8, $483AAA, $000000, $8A8A8A,$000002)
 	
-		:LoadSprite("..\gfx\darkbear.png", 6 * s, 8, $483AAA, $000000, $606060,$b3b3b3)
-		:LoadSprite("..\gfx\darkbear.png", 6 * s + 3, 8, $483AAA, $000000, $606060,$b3b3b3)
+		:LoadSprite("../gfx/darkbear.png", 6 * s, 8, $483AAA, $000000, $606060,$b3b3b3)
+		:LoadSprite("../gfx/darkbear.png", 6 * s + 3, 8, $483AAA, $000000, $606060,$b3b3b3)
 	}
 */
 }
@@ -2276,13 +2306,13 @@ src_night_bear:
 src_drown_sprites:
 {
 	.for (var s = 7; s < 9; s++)
-		:LoadSprite("..\gfx\hero.png", 3 * s, 0, $ffffff,$000000,$D5DF7C,$b3b3b3)
+		:LoadSprite("../gfx/hero.png", 3 * s, 0, $ffffff,$000000,$D5DF7C,$b3b3b3)
 		
 	.for (var s = 7; s < 9; s++)
-		:LoadSprite("..\gfx\hero.png", 3 * s, 0, $ffffff,$000001,$99692D,$b3b3b1)
+		:LoadSprite("../gfx/hero.png", 3 * s, 0, $ffffff,$000001,$99692D,$b3b3b1)
 	
 	.for (var s = 7; s < 9; s++)
-		:LoadSprite("..\gfx\hero.png", 3 * s, 0, $ffffff,$000001,$C18178,$b3b3b1)
+		:LoadSprite("../gfx/hero.png", 3 * s, 0, $ffffff,$000001,$C18178,$b3b3b1)
 }
 
 
@@ -2299,9 +2329,9 @@ src_drown_sprites:
 .text "       Fire button : Starts game        "
 
 .pc = $b400 "splash screen scr"
-.import binary "..\gfx\credits.scr"
+.import binary "../gfx/credits.scr"
 .pc = $a000 "splash screen map"
-.const scm = LoadBinary("..\gfx\credits.map")
+.const scm = LoadBinary("../gfx/credits.map")
 .fill 16 * 320, scm.get(i)
 
 

@@ -10,8 +10,8 @@ controls:
 				beq !canmove+
 				
 				//the hero is stuck. the enemy move part has already moved it, 
-				//so let's just switch to the check boundaries status
-				jmp !check_boundaries+ 
+				//so let's not clamp boundaries so it can be pushed off screen
+				rts 
 				
 			
 			!canmove:	
@@ -36,12 +36,12 @@ controls:
 				lda herolane
 				beq !nofire+
 				
-				//reverse the flow of the current slab
+				lda igloo_size
+				beq !nofire+
 				
-				tax
+				//reverse the flow of the current slab
+				ldx herolane
 				dex
-				lda #0
-				sta environment.slablane.status,x
 				lda environment.slablane.direction,x
 				eor #1
 				sta environment.slablane.direction,x
@@ -51,7 +51,8 @@ controls:
 				beq !skp+
 				jsr environment.break_igloo
 				
-				!skp:
+			!skp:
+				:sfx(SFX_IGLOO)
 				jmp !next+
 				
 			!clearfire:

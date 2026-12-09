@@ -10,6 +10,7 @@ environment:
 				
 				lda #0
 				sta igloo_size
+				sta fish_eaten
 		
 				lda mustredraw
 				bne !skp+
@@ -122,6 +123,8 @@ environment:
 				beq !done+
 				dex
 				stx igloo_size
+				cpx #15
+				bcs !done+
 				
 				lda brick_offset.hi,x
 				sta p0tmp + 1

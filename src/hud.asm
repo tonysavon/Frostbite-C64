@@ -112,6 +112,12 @@ opt:		ldy #0 //flag for extralives
 		!:	clc
 			adc score,x
 			sta score,x
+			cpx #2
+			bne !not5k+
+			cmp #5
+			bne !not5k+
+			iny
+		!not5k:
 			cmp #$0a
 			bcc !done+
 			sbc #$0a
